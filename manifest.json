@@ -1,0 +1,16 @@
+{
+  "name": "Spotify Gabilan StreamDock",
+  "description": "Client extension for Spicetify that connects to the StreamDock Spotify Gabilan plugin.",
+  "version": "1.0.0",
+  "authors": [
+    {
+      "name": "atilar55",
+      "url": "https://github.com/atilar55"
+    }
+  ],
+  "tags": ["remote-control", "streamdeck", "integration", "websocket"],
+  "main": "spotify_remote_extension.js",
+  "readme": "README.md",
+  "preview": "preview.png",
+  "usercss": false
+}
