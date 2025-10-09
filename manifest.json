@@ -1,7 +1,7 @@
 {
   "name": "Spotify Gabilan StreamDock",
   "description": "Client extension for Spicetify that connects to the StreamDock Spotify Gabilan plugin.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "authors": [
     {
       "name": "atilar55",

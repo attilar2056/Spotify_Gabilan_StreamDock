@@ -403,9 +403,7 @@
         } catch (e) {
             return { progress_ms: null, duration_ms: null };
         }
-    }
-
-    // helper para formatar m:ss
+    }    // helper para formatar m:ss
     function formatMs(ms) {
         if (ms === null || ms === undefined || isNaN(ms)) return null;
         const totalSec = Math.floor(ms / 1000);
@@ -719,9 +717,7 @@
                 return pl;
             });
         }
-    }
-
-    async function sendPlaylistsIfChanged() {
+    }    async function sendPlaylistsIfChanged() {
         if (!ws || ws.readyState !== WebSocket.OPEN) return;
         try {
             const pls = await collectPlaylistsWithCovers();
@@ -929,9 +925,7 @@
         } catch (e) {
             return input;
         }
-    }
-
-    // checa se uma URI (spotify:track:...) existe numa playlist (paginando) — com logs
+    }    // checa se uma URI (spotify:track:...) existe numa playlist (paginando) — com logs
     async function isTrackInPlaylist(playlistId, trackUri) {
         const ts = new Date().toISOString();
         console.log(`[${ts}] isTrackInPlaylist -> playlistId=${playlistId} trackUri=${trackUri}`);
@@ -1124,9 +1118,7 @@
             console.warn('isTrackInLibrary falhou:', e);
             return false;
         }
-    }
-
-    // --- adiciona a faixa atual (ou trackUriOpt) à Liked Songs usando CosmosAsync PUT (fallbacks) ---
+    }    // --- adiciona a faixa atual (ou trackUriOpt) à Liked Songs usando CosmosAsync PUT (fallbacks) ---
     async function addCurrentTrackToLibraryViaCosmos(trackUriOpt) {
         try {
             const id = trackIdFromUriOrUrl(trackUriOpt || getCurrentTrackUri());
@@ -1418,20 +1410,16 @@
             return { ok: false, error: e && e.message ? e.message : String(e) };
         }
     }
-
-    // ---------------- WebSocket / reconnect logic ----------------
-    // variáveis de escopo (declare onde fizer sentido no arquivo)
+    // ---------------- WebSocket / reconnect logic (CORRIGIDO - padrão webnowplaying.js) ----------------
     let ws = null;
     let reconnectTimer = null;
     let reconnectAttempts = 0;
     let keepaliveTimer = null;
     let lastPongAt = null;
-    let initialConnectInterval = null;
-    let hasEverConnected = false; // controla se já conectou pelo menos 1 vez
+    let isClosed = false; // flag para parar reconexões quando necessário
 
-    const RECONNECT_BASE_MS = 1000;
-    const RECONNECT_MAX_MS = 30000;
-    const PONG_TIMEOUT_MS = 60000;
+    const RECONNECT_MAX_MS = 60000; // máximo 60 segundos
+    const PONG_TIMEOUT_MS = 90000; // aumentado para 90s (mais tolerante)
     const PING_INTERVAL_MS = 20000;
 
     function _clearReconnectTimer() {
@@ -1441,27 +1429,24 @@
         }
     }
 
-    function _scheduleReconnect() {
-        // após a primeira conexão, usamos exponential backoff/jitter
-        if (!hasEverConnected) {
-            // se ainda não conectou nunca, deixamos o loop inicial cuidar (1s)
-            // fallback: schedule in 1s
-            _clearReconnectTimer();
-            reconnectTimer = setTimeout(() => {
-                reconnectTimer = null;
-                connectWebSocket();
-            }, RECONNECT_BASE_MS);
-            return;
-        }
-
+    // CORRIGIDO: reconexão simplificada seguindo padrão webnowplaying.js
+    function retry() {
+        if (isClosed) return; // só para se explicitamente fechado
+        
+        // limpa recursos antes de reconectar
         _clearReconnectTimer();
-        reconnectAttempts = Math.min(1000, reconnectAttempts + 1);
-        const backoff = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * Math.pow(1.6, reconnectAttempts));
-        const jitter = Math.floor(Math.random() * Math.min(1000, Math.round(backoff * 0.2)));
-        const delay = Math.max(RECONNECT_BASE_MS, Math.floor(backoff + jitter));
-        console.log(`WebSocket: reconectar em ${delay}ms (tentativa ${reconnectAttempts})`);
+        _stopKeepalive();
+        
+        // Reconecta 1x por segundo por 30 tentativas, depois backoff exponencial até 60s
+        const delay = Math.min(
+            1000 * (reconnectAttempts <= 30 ? 1 : Math.pow(2, reconnectAttempts - 30)),
+            RECONNECT_MAX_MS
+        );
+        
+        console.log(`WebSocket: reconectando em ${delay}ms (tentativa ${reconnectAttempts + 1})`);
+        
         reconnectTimer = setTimeout(() => {
-            reconnectTimer = null;
+            reconnectAttempts += 1;
             connectWebSocket();
         }, delay);
     }
@@ -1472,13 +1457,16 @@
         keepaliveTimer = setInterval(() => {
             try {
                 if (!ws || ws.readyState !== WebSocket.OPEN) return;
+                
+                // CORRIGIDO: timeout aumentado para 90s (mais tolerante)
                 if (Date.now() - lastPongAt > PONG_TIMEOUT_MS) {
-                    console.warn('WebSocket: pong timeout — forçando reconnect.');
+                    console.warn('WebSocket: pong timeout (90s) — forçando reconnect.');
                     try {
                         ws.close();
                     } catch (e) {}
                     return;
                 }
+                
                 ws.send(JSON.stringify({ event: 'ping', ts: Date.now() }));
             } catch (e) {
                 console.warn('Keepalive send error:', e);
@@ -1494,40 +1482,9 @@
         lastPongAt = null;
     }
 
-    function startInitialConnectLoop() {
-        // tenta conectar a cada 1s até conectar com sucesso uma vez.
-        if (initialConnectInterval || hasEverConnected) return;
-        // tenta imediatamente e depois a cada 1s
-        connectWebSocket();
-        initialConnectInterval = setInterval(() => {
-            // se já conectou, limpa o intervalo
-            if (hasEverConnected) {
-                clearInterval(initialConnectInterval);
-                initialConnectInterval = null;
-                return;
-            }
-            // evita criar conexões duplicadas se já CONNECTING/OPEN
-            if (!ws || ws.readyState === WebSocket.CLOSED) {
-                connectWebSocket();
-            }
-        }, 1000);
-    }
-
-    function stopInitialConnectLoop() {
-        if (initialConnectInterval) {
-            clearInterval(initialConnectInterval);
-            initialConnectInterval = null;
-        }
-    }
-
     function connectWebSocket() {
         try {
-            // evita múltiplas conexões simultâneas
-            if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
-                // já conectando/aberto
-                return;
-            }
-
+            // CORRIGIDO: removido guard clause problemático - sempre tenta limpar e reconectar
             // cleanup de conexão anterior
             try {
                 if (ws) {
@@ -1546,17 +1503,10 @@
             ws.binaryType = 'arraybuffer';
 
             ws.onopen = async () => {
-                // primeira vez que abre: marca hasEverConnected e pára o loop 1s
+                // CORRIGIDO: reset attempts em onopen (conexão bem-sucedida)
                 reconnectAttempts = 0;
                 _clearReconnectTimer();
-                console.log('Conectado ao servidor Node.js (ws://127.0.0.1:29713)');
-
-                if (!hasEverConnected) {
-                    hasEverConnected = true;
-                    stopInitialConnectLoop();
-                    // reset attempts para backoff future starts
-                    reconnectAttempts = 0;
-                }
+                console.log('✓ Conectado ao servidor Node.js (ws://127.0.0.1:29713)');
 
                 // start keepalive / ping/pong
                 lastPongAt = Date.now();
@@ -1632,9 +1582,7 @@
                 } catch (e) {
                     console.warn('startTicking erro:', e);
                 }
-            };
-
-            ws.onmessage = event => {
+            };            ws.onmessage = event => {
                 try {
                     let raw = event.data;
                     if (raw instanceof ArrayBuffer) {
@@ -1947,9 +1895,7 @@
                             }
                         })();
                         return;
-                    }
-
-                    // comando vindo do servidor para o servidor HTTP fazer a remoção (o cliente só encaminha)
+                    }                    // comando vindo do servidor para o servidor HTTP fazer a remoção (o cliente só encaminha)
                     if (command.action === 'remove_current_from_server' && command.playlistId) {
                         (async () => {
                             const ts = new Date().toISOString();
@@ -2245,9 +2191,7 @@
                             }
                         })();
                         return;
-                    }
-
-                    if (command.action === 'dislike_current_track') {
+                    }                    if (command.action === 'dislike_current_track') {
                         (async () => {
                             const requestedUri = command.trackUri || null;
                             const ts = new Date().toISOString();
@@ -2525,9 +2469,7 @@
                                     } catch (eDom) {
                                         console.warn('play_liked_track: fallback DOM/queue falhou:', eDom);
                                     }
-                                }
-
-                                // envia resposta pro servidor, incluindo se navegou
+                                }                                // envia resposta pro servidor, incluindo se navegou
                                 try {
                                     ws.send(
                                         JSON.stringify({
@@ -2779,9 +2721,7 @@
                             }
                         })();
                         return;
-                    }
-
-                    // Comandos normais (play/pause/next/etc)
+                    }                    // Comandos normais (play/pause/next/etc)
                     if (command.action === 'play') {
                         Spicetify.Player.play();
                     } else if (command.action === 'pause') {
@@ -2851,9 +2791,10 @@
                 }
             };
 
+            // CORRIGIDO: onclose simplificado - sempre chama retry()
             ws.onclose = ev => {
                 console.log(
-                    'Conexão WebSocket com o servidor Node.js fechada.',
+                    'Conexão WebSocket fechada.',
                     ev && ev.code ? `code=${ev.code}` : '',
                     ev && ev.reason ? `reason=${ev.reason}` : ''
                 );
@@ -2861,37 +2802,31 @@
                     if (typeof stopTicking === 'function') stopTicking();
                 } catch (e) {}
                 _stopKeepalive();
-
-                // se nunca conectou com sucesso, segue o loop inicial (1s) — caso contrário, usa backoff
-                if (!hasEverConnected) {
-                    // deixa o loop inicial (startInitialConnectLoop) cuidar das tentativas
-                    startInitialConnectLoop();
-                } else {
-                    // schedule backoff reconnect
-                    reconnectAttempts = Math.max(0, reconnectAttempts);
-                    _scheduleReconnect();
-                }
+                
+                // CORRIGIDO: sempre tenta reconectar (padrão webnowplaying.js)
+                retry();
             };
 
+            // CORRIGIDO: onerror também chama retry()
             ws.onerror = error => {
                 console.error('Erro no WebSocket (extension):', error);
-                // não força close aqui; onclose vai cuidar da reconexão
+                retry();
             };
 
-            // se aba ficar oculta, não tente reconnect imediatamente; se voltar, reconecta na visibilidadechange
+            // CORRIGIDO: listener de visibilitychange simplificado
             if (typeof document !== 'undefined') {
                 const onVisibility = () => {
                     if (document.visibilityState === 'visible') {
+                        // quando aba volta a ficar visível, verifica se precisa reconectar
                         if (!ws || ws.readyState === WebSocket.CLOSED) {
                             _clearReconnectTimer();
-                            reconnectAttempts = 0;
+                            reconnectAttempts = 0; // reset attempts quando usuário volta
                             connectWebSocket();
-                        } else {
+                        } else if (ws.readyState === WebSocket.OPEN) {
+                            // se já está aberto, reinicia keepalive
                             _stopKeepalive();
                             _startKeepalive();
                         }
-                    } else {
-                        _clearReconnectTimer();
                     }
                 };
                 // remove / add para evitar múltiplos listeners
@@ -2902,15 +2837,8 @@
             }
         } catch (e) {
             console.error('connectWebSocket erro inesperado:', e);
-            _scheduleReconnect();
+            retry(); // CORRIGIDO: chama retry() em vez de _scheduleReconnect()
         }
-    }
-
-    // start initial loop imediatamente quando o script for carregado
-    try {
-        startInitialConnectLoop();
-    } catch (e) {
-        console.warn('falha ao iniciar initial connect loop:', e);
     }
 
     // Eventos que atualizam o servidor
