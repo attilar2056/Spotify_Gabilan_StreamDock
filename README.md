@@ -2,75 +2,75 @@
 
 **Client extension for Spicetify that connects to the StreamDock Spotify Gabilan plugin.**
 
-## Descrição
+## Description
 
-Esta extensão permite que o Spotify se conecte ao plugin Gabilan para StreamDock Mirabox, possibilitando controle remoto e integração avançada com o dispositivo StreamDock.
+This extension allows Spotify to connect to the Gabilan plugin for StreamDock Mirabox, enabling remote control and advanced integration with the StreamDock device.
 
-## Características
+## Features
 
-- Conexão WebSocket com o servidor Node.js do plugin StreamDock
-- Sincronização em tempo real do estado de reprodução do Spotify
-- Suporte para controle de playlists
-- Captura de informações de faixas, álbuns e capas
-- Integração com a API do Spotify via Spicetify
+- WebSocket connection to the StreamDock plugin's Node.js server
+- Real-time synchronization of Spotify playback status
+- Support for playlist control
+- Capture of track information, albums, and covers
+- Integration with the Spotify API via Spicetify
 
-## Instalação
+## Installation
 
-### Pré-requisitos
+### Prerequisites
 
-- [Spicetify](https://spicetify.app/) instalado e configurado
+- [Spicetify](https://spicetify.app/) installed and configured
 - Spotify Desktop Client
 
-### Passos de Instalação
+### Installation Steps
 
-1. Clone este repositório ou baixe o arquivo `spotify_remote_extension.js`
-2. Copie o arquivo para o diretório de extensões do Spicetify:
+1. Clone this repository or download the `spotify_remote_extension.js` file
+2. Copy the file to the Spicetify extensions directory:
    - **Windows**: `%USERPROFILE%\.spicetify\Extensions\`
    - **Linux/macOS**: `~/.config/spicetify/Extensions/`
 
-3. Adicione a extensão ao arquivo de configuração do Spicetify:
+3. Add the extension to the Spicetify configuration file:
    ```bash
    spicetify config extensions spotify_remote_extension.js
    ```
 
-4. Aplique as alterações:
+4. Apply the changes:
    ```bash
    spicetify apply
    ```
 
-## Uso
+## Usage
 
-Após a instalação, a extensão será carregada automaticamente quando o Spotify iniciar. Ela tentará se conectar ao servidor WebSocket do plugin StreamDock Gabilan.
+After installation, the extension will load automatically when Spotify starts. It will attempt to connect to the StreamDock Gabilan plugin's WebSocket server.
 
-### Conexão com o StreamDock
+### StreamDock Connection
 
-A extensão se conecta automaticamente ao servidor local na porta padrão. Certifique-se de que o plugin StreamDock Gabilan esteja em execução.
+The extension automatically connects to the local server on the default port. Ensure the StreamDock Gabilan plugin is running.
 
-## Funcionalidades
+## Functionalities
 
-- **Sincronização de Estado**: Envia informações sobre a faixa atual, estado de reprodução, progresso e volume
-- **Controle de Playlists**: Lista e gerencia playlists do usuário
-- **Capas de Álbum**: Extrai e envia URLs de capas de álbuns
-- **Comandos Remotos**: Recebe comandos do StreamDock para controlar o Spotify
+- **Status Synchronization**: Sends information about the current track, playback status, progress, and volume
+- **Playlist Control**: Lists and manages user playlists
+- **Album Covers**: Extracts and sends album cover URLs
+- **Remote Commands**: Receives commands from the StreamDock to control Spotify
 
-## Compatibilidade
+## Compatibility
 
 - Spotify Desktop Client (Windows, macOS, Linux)
-- Spicetify v2.x ou superior
-- StreamDock Mirabox com plugin Gabilan
+- Spicetify v2.x or later
+- StreamDock Mirabox with Gabilan plugin
 
-## Notas Técnicas
+## Technical Notes
 
-Esta extensão **não** modifica o CSS ou a aparência do Spotify. Ela apenas adiciona funcionalidades de comunicação com o dispositivo StreamDock.
+This extension **does not** modify Spotify's CSS or appearance. It only adds communication functionalities with the StreamDock device.
 
-## Suporte
+## Support
 
-Para problemas ou dúvidas, abra uma issue neste repositório.
+For issues or questions, please open an issue in this repository.
 
-## Licença
+## License
 
 MIT License
 
 ---
 
-**Desenvolvido para integração com StreamDock Mirabox**
+**Developed for integration with StreamDock Mirabox**

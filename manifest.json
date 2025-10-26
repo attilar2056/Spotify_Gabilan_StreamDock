@@ -8,7 +8,7 @@
       "url": "https://github.com/atilar55"
     }
   ],
-  "tags": ["remote-control", "streamdeck", "integration", "websocket"],
+  "tags": ["remote-control", "streamdeck", "integration", "websocket", "adblock", "theme"],
   "main": "spotify_remote_extension.js",
   "readme": "README.md",
   "preview": "preview.png",
