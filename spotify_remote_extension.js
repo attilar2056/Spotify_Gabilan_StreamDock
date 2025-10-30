@@ -9,6 +9,22 @@
     // cache simples para capas de playlist (id -> url)
     const playlistCoverCache = new Map();
     let currentUserId = null;
+    let lastCommandTime = 0;
+    const DEBOUNCE_MS = 500;
+
+    // Função para debouncing de comandos de controle de mídia
+    function debounceCommand(action, callback) {
+        const now = Date.now();
+        if (now - lastCommandTime < DEBOUNCE_MS) {
+            console.warn(`[${now}] Comando "${action}" ignorado devido ao debounce (${DEBOUNCE_MS}ms). Último comando: ${lastCommandTime}`);
+            return;
+        }
+        lastCommandTime = now;
+        console.log(`[${now}] Executando comando "${action}".`);
+        callback();
+    }
+
+
 
     function getIsPlaying() {
         try {
@@ -2723,13 +2739,13 @@
                         return;
                     }                    // Comandos normais (play/pause/next/etc)
                     if (command.action === 'play') {
-                        Spicetify.Player.play();
+                        debounceCommand('play', () => Spicetify.Player.play());
                     } else if (command.action === 'pause') {
-                        Spicetify.Player.pause();
+                        debounceCommand('pause', () => Spicetify.Player.pause());
                     } else if (command.action === 'next') {
-                        Spicetify.Player.next();
+                        debounceCommand('next', () => Spicetify.Player.next());
                     } else if (command.action === 'previous') {
-                        Spicetify.Player.back();
+                        debounceCommand('previous', () => Spicetify.Player.back());
                     } else if (command.action === 'set_volume') {
                         if (typeof command.value === 'number' && command.value >= 0 && command.value <= 1) {
                             Spicetify.Player.setVolume(command.value);
@@ -2739,14 +2755,16 @@
                     } else if (command.action === 'toggle_repeat') {
                         Spicetify.Player.toggleRepeat();
                     } else if (command.action === 'play_pause' || command.action === 'toggle') {
-                        // fallback toggle local
-                        const cur = getIsPlaying();
-                        if (cur === true) Spicetify.Player.pause();
-                        else if (cur === false) Spicetify.Player.play();
-                        else {
-                            if (Spicetify.Player.isPlaying) Spicetify.Player.pause();
-                            else Spicetify.Player.play();
-                        }
+                        debounceCommand('play_pause/toggle', () => {
+                            // fallback toggle local
+                            const cur = getIsPlaying();
+                            if (cur === true) Spicetify.Player.pause();
+                            else if (cur === false) Spicetify.Player.play();
+                            else {
+                                if (Spicetify.Player.isPlaying) Spicetify.Player.pause();
+                                else Spicetify.Player.play();
+                            }
+                        });
                     } else if (command.action === 'play_playlist') {
                         const playlistId = command.value;
                         if (!playlistId) return;
